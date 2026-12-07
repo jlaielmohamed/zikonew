@@ -91,6 +91,27 @@ export default function WorkingTime() {
       }))
       const { error } = await supabase.from('shop_hours').upsert(rows, { onConflict: 'weekday' })
       if (error) throw error
+
+      // Keep barber schedules in sync with the shop schedule. Otherwise the
+      // shop may close at 21:00 but old barber hours (e.g. 18:00) will cut the
+      // last bookable slot short.
+      const { data: barbers } = await supabase.from('barbers').select('id').eq('is_active', true)
+      if (barbers?.length) {
+        const whRows = rows.flatMap((h) =>
+          barbers.map((b) => ({
+            barber_id: b.id,
+            weekday: h.weekday,
+            is_working: h.is_open,
+            start_time: h.is_open ? h.open_time : null,
+            end_time: h.is_open ? h.close_time : null,
+          }))
+        )
+        const { error: whError } = await supabase
+          .from('working_hours')
+          .upsert(whRows, { onConflict: 'barber_id,weekday' })
+        if (whError) throw whError
+      }
+
       setShopHours(draft)
       toast.success(t('a.wt.weekSaved'))
     } catch (error) {
