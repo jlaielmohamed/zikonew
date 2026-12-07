@@ -136,7 +136,12 @@ export default function Booking() {
       p_date: date
     })
     if (error) throw error
-    return data || []
+
+    // Next slot starts after the selected service duration from now
+    // (e.g. 40-min service booked now -> next slot 40 min from now).
+    const durationMinutes = Number(service?.duration_minutes || 30)
+    const earliest = Date.now() + durationMinutes * 60 * 1000
+    return (data || []).filter((slot) => new Date(slot.slot_start).getTime() >= earliest)
   }
 
   // Start on a day that actually has hours instead of today when the minimum
